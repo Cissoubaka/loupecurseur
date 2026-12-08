@@ -1,0 +1,105 @@
+{
+  "nodes": [
+    {
+      "class": "ThunderRT6FormDC",
+      "depth": 0,
+      "frame": {
+        "h": 159,
+        "w": 226,
+        "x": 847,
+        "y": 460
+      },
+      "role": "Window",
+      "title": "Zoom du Curseur"
+    },
+    {
+      "class": "ThunderRT6CommandButton",
+      "depth": 1,
+      "frame": {
+        "h": 19,
+        "w": 13,
+        "x": 859,
+        "y": 483
+      },
+      "identifier": "1",
+      "role": "Button",
+      "title": "-"
+    },
+    {
+      "class": "ThunderRT6CommandButton",
+      "depth": 1,
+      "frame": {
+        "h": 16,
+        "w": 10,
+        "x": 850,
+        "y": 486
+      },
+      "identifier": "2",
+      "role": "Button",
+      "title": "+"
+    },
+    {
+      "class": "ThunderRT6PictureBoxDC",
+      "depth": 1,
+      "frame": {
+        "h": 130,
+        "w": 220,
+        "x": 850,
+        "y": 486
+      },
+      "identifier": "4",
+      "role": "Pane"
+    },
+    {
+      "class": "ThunderRT6CommandButton",
+      "depth": 2,
+      "frame": {
+        "h": 13,
+        "w": 5,
+        "x": 941,
+        "y": 552
+      },
+      "identifier": "5",
+      "role": "Button",
+      "title": "Command1"
+    },
+    {
+      "depth": 1,
+      "frame": {
+        "h": 23,
+        "w": 210,
+        "x": 855,
+        "y": 468
+      },
+      "identifier": "TitleBar",
+      "role": "TitleBar",
+      "title": "Zoom du Curseur"
+    },
+    {
+      "depth": 2,
+      "identifier": "SystemMenuBar",
+      "role": "MenuBar",
+      "title": "Barre de menus système"
+    },
+    {
+      "depth": 3,
+      "identifier": "Item 1",
+      "role": "MenuItem",
+      "title": "Système"
+    },
+    {
+      "depth": 2,
+      "frame": {
+        "h": 21,
+        "w": 21,
+        "x": 1049,
+        "y": 462
+      },
+      "identifier": "Close",
+      "role": "Button",
+      "title": "Fermer"
+    }
+  ],
+  "truncated": false,
+  "windows": 1
+}

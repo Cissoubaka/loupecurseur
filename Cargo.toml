@@ -1,0 +1,18 @@
+[package]
+name = "loupe-curseur"
+version = "1.0.0"
+edition = "2021"
+
+[[bin]]
+name = "LoupeCurseur"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = 3

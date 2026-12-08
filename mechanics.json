@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "values": [
+    {"name": "window title", "group": "window", "value": "Zoom du Curseur", "source": "form data at file offset 0x12ee"},
+    {"name": "client width", "group": "window", "value": 220, "unit": "px", "source": "form data 0x1769 (3300 twips); live UI read"},
+    {"name": "client height", "group": "window", "value": 130, "unit": "px", "source": "form data 0x1769 (1950 twips); live UI read"},
+    {"name": "always on top", "group": "window", "value": true, "source": "function 0x4028c0 (SetWindowPos HWND_TOPMOST, flags 0x53)"},
+    {"name": "resizable", "group": "window", "value": false, "source": "live UI read (fixed dialog, close button only)"},
+    {"name": "start position", "group": "window", "value": "centre of screen", "source": "live UI read (847,460 on 1920x1080)"},
+    {"name": "starting zoom", "group": "zoom", "value": 5, "unit": "x", "source": "form data 0x175f (Form1.Tag = \"5\")"},
+    {"name": "zoom step", "group": "zoom", "value": 1, "source": "functions 0x402490 and 0x4026b0"},
+    {"name": "minimum zoom", "group": "zoom", "value": 1, "source": "function 0x4026b0 (no decrease below 2, constant 2.0 at 0x4010d0)"},
+    {"name": "maximum zoom", "group": "zoom", "value": "none", "source": "function 0x402490 (only blocks below 0, constant 0.0 at 0x4010b8)"},
+    {"name": "refresh interval", "group": "zoom", "value": 1, "unit": "ms", "source": "form data 0x17d1 (Timer1.Interval)"},
+    {"name": "twips per pixel", "group": "zoom", "value": 15, "source": "constant at 0x401108 used in function 0x402b10"},
+    {"name": "title bar offset (original only)", "group": "zoom", "value": 23, "unit": "px", "source": "constant at 0x401100 used in function 0x402b10"},
+    {"name": "source rectangle", "group": "zoom", "value": "size = Zoom.Width/z x Zoom.Height/z; origin = pointer - Zoom.ScaleWidth/(2z), pointer - Zoom.ScaleHeight/(2z)", "source": "function 0x402b10 (StretchBlt via stub 0x401e60)"},
+    {"name": "rounding", "group": "zoom", "value": "half to even (__vbaFpI4)", "source": "function 0x402b10"},
+    {"name": "pointer read", "group": "zoom", "value": "GetCursorPos", "source": "stub 0x401dc8 called from 0x402b10"},
+    {"name": "copy source", "group": "zoom", "value": "whole screen (original: own window, the bug)", "source": "function 0x402b10 (hdcSrc = Form1.hDC, vtable 0xd8)"},
+    {"name": "plus button rect", "group": "controls", "value": "0,0 10x16", "unit": "px", "source": "form data 0x17a6"},
+    {"name": "minus button rect", "group": "controls", "value": "9,-3 13x19", "unit": "px", "source": "form data 0x1782"},
+    {"name": "pointer shown in zoom", "group": "zoom", "value": true, "source": "person's request (not in the original)"},
+    {"name": "marker button shown", "group": "controls", "value": false, "source": "person's request (original: form data 0x180a, 89,64 5x13 inside zoom area)"},
+    {"name": "zoom area border", "group": "window", "value": 2, "unit": "px", "source": "live screenshot of the original (sunken 3D border)"}
+  ]
+}
