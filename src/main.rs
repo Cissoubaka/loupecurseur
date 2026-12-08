@@ -49,38 +49,6 @@ mod screen {
         }
     }
 
-    /// Draw the current mouse pointer into `dc`, whose (0,0) is screen point (ox, oy),
-    /// with its hot spot (the pixel that clicks) exactly on the pointer position.
-    unsafe fn draw_pointer(dc: HDC, ox: i32, oy: i32) {
-        let mut ci: CURSORINFO = std::mem::zeroed();
-        ci.cbSize = std::mem::size_of::<CURSORINFO>() as u32;
-        if GetCursorInfo(&mut ci) == 0 || ci.flags & CURSOR_SHOWING == 0 || ci.hCursor.is_null() {
-            return;
-        }
-        let mut ii: ICONINFO = std::mem::zeroed();
-        if GetIconInfo(ci.hCursor, &mut ii) == 0 {
-            return;
-        }
-        let (hx, hy) = (ii.xHotspot as i32, ii.yHotspot as i32);
-        if !ii.hbmMask.is_null() {
-            DeleteObject(ii.hbmMask);
-        }
-        if !ii.hbmColor.is_null() {
-            DeleteObject(ii.hbmColor);
-        }
-        DrawIconEx(
-            dc,
-            ci.ptScreenPos.x - ox - hx,
-            ci.ptScreenPos.y - oy - hy,
-            ci.hCursor,
-            0,
-            0,
-            0,
-            std::ptr::null_mut(),
-            DI_NORMAL,
-        );
-    }
-
     /// Copy a rectangle of the whole screen (not of our own window: that was the
     /// original's bug) and return it as RGBA bytes.
     pub fn grab(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>> {
@@ -97,9 +65,6 @@ mod screen {
             let bmp = CreateCompatibleBitmap(screen, w, h);
             let old = SelectObject(mem, bmp);
             let copied = BitBlt(mem, 0, 0, w, h, screen, x, y, SRCCOPY) != 0;
-            // A screen copy never contains the mouse pointer: draw it in ourselves,
-            // at its real place, so it is magnified with the rest.
-            draw_pointer(mem, x, y);
             SelectObject(mem, old);
 
             let mut info: BITMAPINFO = std::mem::zeroed();
@@ -138,11 +103,82 @@ mod screen {
 
 #[cfg(not(windows))]
 mod screen {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{self, ConnectionExt as _};
+
+    /// Pointer position in physical screen pixels.
     pub fn cursor() -> Option<(i32, i32)> {
-        None
+        let (conn, screen_num) = x11rb::connect(None).ok()?;
+        let screen = conn.setup().roots.get(screen_num)?;
+        let reply = conn.query_pointer(screen.root).ok()?.reply().ok()?;
+        Some((reply.root_x as i32, reply.root_y as i32))
     }
-    pub fn grab(_x: i32, _y: i32, _w: i32, _h: i32) -> Option<Vec<u8>> {
-        None
+
+    /// Grab a rectangle of the screen and return it as RGBA bytes.
+    pub fn grab(x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>> {
+        if w <= 0 || h <= 0 {
+            return None;
+        }
+
+        let (conn, screen_num) = x11rb::connect(None).ok()?;
+        let screen = conn.setup().roots.get(screen_num)?;
+
+        // Get the image data from the root window
+        let img_reply = conn
+            .get_image(
+                xproto::ImageFormat::Z_PIXMAP,
+                screen.root,
+                x as i16,
+                y as i16,
+                w as u16,
+                h as u16,
+                u32::MAX,
+            )
+            .ok()?
+            .reply()
+            .ok()?;
+
+        let data = img_reply.data.clone();
+        if data.is_empty() {
+            return None;
+        }
+
+        // Convert from the X11 format (usually BGRA or similar) to RGBA
+        let mut rgba = Vec::with_capacity((w as usize) * (h as usize) * 4);
+        
+        // Determine the format based on data length
+        let pixel_size = data.len() / ((w as usize) * (h as usize));
+        
+        if pixel_size == 4 {
+            // Most likely BGRA or XRGB format, need to convert
+            for chunk in data.chunks_exact(4) {
+                if chunk.len() == 4 {
+                    // BGRA -> RGBA: swap R and B
+                    rgba.push(chunk[2]);
+                    rgba.push(chunk[1]);
+                    rgba.push(chunk[0]);
+                    rgba.push(255); // Alpha
+                }
+            }
+        } else if pixel_size == 3 {
+            // BGR format
+            for chunk in data.chunks_exact(3) {
+                if chunk.len() == 3 {
+                    rgba.push(chunk[2]);
+                    rgba.push(chunk[1]);
+                    rgba.push(chunk[0]);
+                    rgba.push(255);
+                }
+            }
+        } else {
+            return None;
+        }
+
+        if rgba.len() == (w as usize) * (h as usize) * 4 {
+            Some(rgba)
+        } else {
+            None
+        }
     }
 }
 
@@ -152,6 +188,16 @@ struct LoupeApp {
     frames: u32,
     screenshot: Option<PathBuf>,
     screenshot_asked: bool,
+    target: Option<Target>,
+}
+
+/// Where the pointed pixel sits in the last captured image.
+#[derive(Clone, Copy)]
+struct Target {
+    x: i32,
+    y: i32,
+    src_w: i32,
+    src_h: i32,
 }
 
 impl LoupeApp {
@@ -162,6 +208,7 @@ impl LoupeApp {
             frames: 0,
             screenshot,
             screenshot_asked: false,
+            target: None,
         }
     }
 
@@ -200,6 +247,13 @@ impl LoupeApp {
         let x = fp_i4(px as f32 - scale_w / (2.0 * z));
         let y = fp_i4(py as f32 - scale_h / (2.0 * z));
         if let Some(rgba) = screen::grab(x, y, src_w, src_h) {
+            // The pixel under the pointer, in the captured image.
+            self.target = Some(Target {
+                x: px - x,
+                y: py - y,
+                src_w,
+                src_h,
+            });
             let image = ColorImage::from_rgba_unmultiplied([src_w as usize, src_h as usize], &rgba);
             match &mut self.texture {
                 Some(t) => t.set(image, TextureOptions::NEAREST),
@@ -323,6 +377,9 @@ impl eframe::App for LoupeApp {
                         Color32::WHITE,
                     );
                 }
+                if let (Some(_), Some(t)) = (&self.texture, self.target) {
+                    draw_reticle(&ui.painter_at(inner), inner, t);
+                }
                 draw_sunken(&painter, client);
 
                 // The original's little Command1 button in the middle of the zoom area is
@@ -373,6 +430,41 @@ fn icon() -> egui::IconData {
         }
     }
     egui::IconData { rgba, width: n as u32, height: n as u32 }
+}
+
+/// Reticle colour; drawn over a dark outline so it stays visible on any background.
+const RETICLE: Color32 = Color32::from_rgb(0xFF, 0x00, 0xFF);
+const RETICLE_OUTLINE: Color32 = Color32::from_rgb(0x00, 0x00, 0x00);
+
+/// Cross-shaped reticle around the pointed pixel: a frame around the magnified pixel
+/// and four arms that stop short of it, so the pixel itself is never covered.
+fn draw_reticle(painter: &egui::Painter, inner: Rect, t: Target) {
+    // Size of one source pixel once stretched into the zoom area.
+    let cell = Vec2::new(inner.width() / t.src_w as f32, inner.height() / t.src_h as f32);
+    let min = inner.min + Vec2::new(t.x as f32 * cell.x, t.y as f32 * cell.y);
+    let pixel = Rect::from_min_size(min, cell);
+    let c = pixel.center();
+
+    // The frame sits just outside the pixel; the arms start a little further out.
+    let frame = pixel.expand(1.0);
+    let gap_x = frame.width() / 2.0 + 2.0;
+    let gap_y = frame.height() / 2.0 + 2.0;
+    let arm = 12.0;
+    let arms = [
+        [Pos2::new(c.x, c.y - gap_y - arm), Pos2::new(c.x, c.y - gap_y)],
+        [Pos2::new(c.x, c.y + gap_y), Pos2::new(c.x, c.y + gap_y + arm)],
+        [Pos2::new(c.x - gap_x - arm, c.y), Pos2::new(c.x - gap_x, c.y)],
+        [Pos2::new(c.x + gap_x, c.y), Pos2::new(c.x + gap_x + arm, c.y)],
+    ];
+
+    let outline = egui::Stroke::new(3.0, RETICLE_OUTLINE);
+    let colour = egui::Stroke::new(1.0, RETICLE);
+    for stroke in [outline, colour] {
+        for seg in arms {
+            painter.line_segment(seg, stroke);
+        }
+        painter.rect_stroke(frame, CornerRadius::ZERO, stroke, egui::StrokeKind::Middle);
+    }
 }
 
 fn main() -> eframe::Result<()> {
