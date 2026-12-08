@@ -345,6 +345,15 @@ impl eframe::App for LoupeApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frames += 1;
 
+        // Always on top, on Linux. eframe maps the window only after its first frame, and winit
+        // asks the X11 window manager for "above" before that, which openbox and others ignore
+        // for a window not yet shown: clicking StatGraph then hid the magnifier. Ask again once
+        // the window is shown, and about once a second after that.
+        #[cfg(not(any(windows, target_os = "macos")))]
+        if self.screenshot.is_none() && (self.frames == 3 || self.frames % 60 == 0) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
+        }
+
         // The picture the person asked for with --screenshot.
         let shot = ctx.input(|i| {
             i.raw.events.iter().find_map(|e| match e {
